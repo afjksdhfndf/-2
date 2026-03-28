@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>الذاكرين والذاكرات - عداد الأذكار الذكي</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Cairo) -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Cairo', sans-serif; background-color: #0A0A0B; color: white; }
+        .bg-atmosphere {
+            position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: -1;
+        }
+        .glow-orange { position: absolute; top: -10%; left: -10%; width: 40%; height: 40%; background: rgba(249, 115, 22, 0.1); filter: blur(120px); border-radius: 50%; }
+        .glow-blue { position: absolute; bottom: -10%; right: -10%; width: 40%; height: 40%; background: rgba(59, 130, 246, 0.1); filter: blur(120px); border-radius: 50%; }
+        .dhikr-card { transition: all 0.3s ease; border: 1px solid rgba(249, 115, 22, 0.2); }
+        .dhikr-card:hover { background: rgba(255, 255, 255, 0.07); }
+        .modal { display: none; position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,0.8); backdrop-filter: blur(8px); align-items: center; justify-content: center; padding: 1.5rem; }
+        .modal.active { display: flex; }
+        @keyframes pulse-ring { 0% { transform: scale(1); opacity: 0.4; } 100% { transform: scale(1.3); opacity: 0; } }
+        .mic-active-ring { animation: pulse-ring 1.5s infinite; }
+    </style>
+</head>
+<body class="min-h-screen">
+    <div class="bg-atmosphere">
+        <div class="glow-orange"></div>
+        <div class="glow-blue"></div>
+    </div>
+
+    <main class="max-w-2xl mx-auto px-6 py-12 relative z-10">
+        <!-- Header -->
+        <header class="flex flex-col items-center mb-12 text-center">
+            <div class="w-full flex justify-between items-center mb-8">
+                <button onclick="toggleModal('instructionsModal')" class="flex flex-col items-center gap-1 group">
+                    <div class="p-2 rounded-full bg-white/5 border border-white/10 text-white/40 group-hover:text-orange-400 group-hover:border-orange-400/30 transition-all">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+                    </div>
+                    <span class="text-[10px] text-white/30">التعليمات</span>
+                </button>
+
+                <button onclick="toggleModal('virtuesModal')" class="flex flex-col items-center gap-1 group">
+                    <div class="p-2 rounded-full bg-white/5 border border-white/10 text-white/40 group-hover:text-blue-400 group-hover:border-blue-400/30 transition-all">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M8 7h6"/><path d="M8 11h8"/></svg>
+                    </div>
+                    <span class="text-[10px] text-white/30">فضل الذكر</span>
+                </button>
+            </div>
+
+            <div class="flex items-center gap-6 mb-6">
+                <div id="micBtn" onclick="toggleListening()" class="relative w-16 h-16 rounded-full bg-white/5 border border-white/10 flex items-center justify-center cursor-pointer hover:bg-white/10 transition-all">
+                    <div id="micRing" class="absolute inset-0 rounded-full border border-orange-500/30 hidden mic-active-ring"></div>
+                    <svg id="micIcon" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white/40"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                </div>
+            </div>
+            <p id="statusText" class="text-white/40 text-sm">الميكروفون متوقف. اضغط للبدء</p>
+            <p id="transcript" class="text-orange-500 text-xs italic mt-2 h-4"></p>
+        </header>
+
+        <!-- Phrases Grid -->
+        <div class="flex justify-between items-center mb-4 px-2">
+            <button onclick="resetAll()" class="p-2 rounded-full bg-white/5 hover:bg-red-500/10 text-white/20 hover:text-red-500 transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            </button>
+            <h2 class="text-xs font-bold text-white/20 tracking-widest uppercase">قائمة الأذكار</h2>
+        </div>
+
+        <div id="phrasesGrid" class="grid grid-cols-3 gap-2">
+            <!-- سيتم توليد الأذكار هنا بواسطة JS -->
+        </div>
+    </main>
+
+    <!-- Modals -->
+    <div id="virtuesModal" class="modal">
+        <div class="bg-[#121214] border border-white/10 rounded-[2rem] p-8 max-w-lg w-full max-h-[80vh] overflow-y-auto relative">
+            <button onclick="toggleModal('virtuesModal')" class="absolute top-4 left-4 text-white/40 hover:text-white"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+            <div class="text-center mb-8">
+                <div class="w-12 h-12 bg-blue-500/10 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-blue-500/20">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-400"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M8 7h6"/><path d="M8 11h8"/></svg>
+                </div>
+                <h2 class="text-2xl font-bold text-blue-400">فضل ذكر الله</h2>
+            </div>
+            <div class="space-y-6 text-right text-sm text-white/70 leading-relaxed">
+                <p>1. القرب من الله: "أنا عند ظن عبدي بي، وأنا معه إذا ذكرني..."</p>
+                <p>2. حياة القلب: "مثل الذي يذكر ربه والذي لا يذكر ربه، مثل الحي والميت"</p>
+                <p>3. السبق والتميز: "سبق المفردون.. الذاكرون الله كثيراً والذاكرات"</p>
+            </div>
+            <button onclick="toggleModal('virtuesModal')" class="w-full mt-8 py-3 bg-blue-500 rounded-xl font-bold">فهمت</button>
+        </div>
+    </div>
+
+    <div id="instructionsModal" class="modal">
+        <div class="bg-[#121214] border border-white/10 rounded-[2rem] p-8 max-w-md w-full relative">
+            <button onclick="toggleModal('instructionsModal')" class="absolute top-4 left-4 text-white/40 hover:text-white"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+            <h2 class="text-xl font-bold text-orange-500 mb-6 text-center">طريقة الاستخدام</h2>
+            <ul class="space-y-4 text-right text-sm text-white/70">
+                <li>• اضغط على الميكروفون للبدء بالعد الصوتي.</li>
+                <li>• سيقوم التطبيق بالعد تلقائياً عند سماع الذكر.</li>
+                <li>• يوجد فاصل 3 ثوانٍ بين كل عدّة لمنع التكرار الخاطئ.</li>
+                <li>• اضغط على أيقونة الكتاب بجانب الذكر لقراءة فضله.</li>
+            </ul>
+            <button onclick="toggleModal('instructionsModal')" class="w-full mt-8 py-3 bg-orange-500 rounded-xl font-bold">بدء</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Data ---
+        let phrases = [
+            { id: '1', text: 'سبحان الله', count: 0, virtue: 'تكتب له ألف حسنة أو يحط عنه ألف خطيئة.' },
+            { id: '2', text: 'الحمد لله', count: 0, virtue: 'تملأ الميزان وهي أفضل الدعاء.' },
+            { id: '3', text: 'لا إله إلا الله', count: 0, virtue: 'أفضل الذكر وتجديد للإيمان.' },
+            { id: '4', text: 'الله أكبر', count: 0, virtue: 'من أحب الكلام إلى الله.' },
+            { id: '5', text: 'أستغفر الله', count: 0, virtue: 'تجعل من كل ضيق مخرجاً ومن كل هم فرجاً.' },
+            { id: '6', text: 'لا حول ولا قوة إلا بالله', count: 0, virtue: 'كنز من كنوز الجنة.' },
+            { id: '7', text: 'سبحان الله وبحمده', count: 0, virtue: 'تحط الخطايا وإن كانت مثل زبد البحر.' },
+            { id: '9', text: 'سبحان الله وبحمده سبحان الله العظيم', count: 0, virtue: 'كلمتان خفيفتان على اللسان ثقيلتان في الميزان.' },
+            { id: '18', text: 'صلى الله عليه وسلم', count: 0, virtue: 'من صلى عليه صلاة صلى الله عليه بها عشراً.' }
+        ];
+
+        let isListening = false;
+        let recognition = null;
+        let lastCountTime = 0;
+
+        // --- Logic ---
+        function normalizeArabic(text) {
+            return text.toLowerCase()
+                .replace(/[أإآا]/g, 'ا').replace(/[ىي]/g, 'ي').replace(/ة/g, 'ه')
+                .replace(/[\u064B-\u0652]/g, '').trim();
+        }
+
+        function renderPhrases() {
+            const grid = document.getElementById('phrasesGrid');
+            grid.innerHTML = phrases.map(p => `
+                <div class="dhikr-card p-3 rounded-2xl bg-white/5 flex flex-col justify-between h-24 relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <span class="text-[10px] font-bold leading-tight text-white/80">${p.text}</span>
+                        <button onclick="showVirtue('${p.id}')" class="text-orange-500/40 hover:text-orange-500"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M8 7h6"/><path d="M8 11h8"/></svg></button>
+                    </div>
+                    <div class="flex items-baseline gap-1 justify-end">
+                        <span class="text-xl font-bold text-white">${p.count}</span>
+                        <span class="text-[6px] uppercase text-white/20 font-bold">العدد</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleModal(id) {
+            document.getElementById(id).classList.toggle('active');
+        }
+
+        function showVirtue(id) {
+            const p = phrases.find(x => x.id === id);
+            alert(p.text + ": " + p.virtue);
+        }
+
+        function resetAll() {
+            if(confirm("هل تريد تصفير جميع العدادات؟")) {
+                phrases.forEach(p => p.count = 0);
+                renderPhrases();
+            }
+        }
+
+        // --- Speech Recognition ---
+        function initSpeech() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                alert("متصفحك لا يدعم التعرف على الصوت.");
+                return;
+            }
+            recognition = new SpeechRecognition();
+            recognition.lang = 'ar-SA';
+            recognition.continuous = true;
+            recognition.interimResults = true;
+
+            recognition.onresult = (event) => {
+                const now = Date.now();
+                if (now - lastCountTime < 3000) return;
+
+                let transcript = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    transcript += event.results[i][0].transcript;
+                }
+                
+                document.getElementById('transcript').innerText = transcript;
+                const normalized = normalizeArabic(transcript);
+
+                phrases.forEach(p => {
+                    if (normalized.includes(normalizeArabic(p.text))) {
+                        p.count++;
+                        lastCountTime = Date.now();
+                        renderPhrases();
+                        playBeep();
+                    }
+                });
+            };
+
+            recognition.onend = () => { if (isListening) recognition.start(); };
+        }
+
+        function toggleListening() {
+            if (!recognition) initSpeech();
+            isListening = !isListening;
+            
+            const btn = document.getElementById('micBtn');
+            const icon = document.getElementById('micIcon');
+            const ring = document.getElementById('micRing');
+            const status = document.getElementById('statusText');
+
+            if (isListening) {
+                recognition.start();
+                btn.classList.add('bg-orange-500', 'shadow-orange-500/40');
+                icon.classList.remove('text-white/40');
+                icon.classList.add('text-white');
+                icon.innerHTML = '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>';
+                ring.classList.remove('hidden');
+                status.innerText = "جاري الاستماع...";
+            } else {
+                recognition.stop();
+                btn.classList.remove('bg-orange-500', 'shadow-orange-500/40');
+                icon.classList.add('text-white/40');
+                icon.innerHTML = '<line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>';
+                ring.classList.add('hidden');
+                status.innerText = "الميكروفون متوقف. اضغط للبدء";
+                document.getElementById('transcript').innerText = "";
+            }
+        }
+
+        function playBeep() {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.frequency.value = 880;
+            gain.gain.setValueAtTime(0.1, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.1);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.1);
+        }
+
+        // --- Init ---
+        renderPhrases();
+        // Show virtues modal on first visit
+        if(!localStorage.getItem('seen')) {
+            setTimeout(() => toggleModal('virtuesModal'), 1000);
+            localStorage.setItem('seen', 'true');
+        }
+    </script>
+</body>
+</html>
